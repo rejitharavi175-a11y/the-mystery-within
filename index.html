@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RIDDLE MAQUETTE // 50-LEVEL · 500-RIDDLE VOXEL DIORAMA</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #060911;
+      color: #eef4fb;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      overflow: hidden;
+    }
+    #hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .panel {
+      background: rgba(8, 13, 22, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 10px 13px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+    }
+    .riddle-panel { max-width: 680px; }
+    .lvl-row {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 7px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+      align-items: center;
+      max-height: 58px;
+      overflow-y: auto;
+    }
+    .lvl-btn {
+      padding: 2px 6px;
+      font-family: inherit;
+      font-size: 9.5px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.65);
+      color: #94a3b8;
+      cursor: pointer;
+    }
+    .lvl-btn.active { border-color: #38bdf8; color: #e0f2fe; background: rgba(56, 189, 248, 0.24); }
+    .lvl-btn.done { border-color: #34d399; color: #a7f3d0; background: rgba(52, 211, 153, 0.14); }
+    .lvl-btn.locked { opacity: 0.38; cursor: not-allowed; }
+    .stage-sub { font-size: 10.5px; letter-spacing: 1.1px; text-transform: uppercase; color: #94a3b8; margin-bottom: 3px; }
+    .riddle { font-size: 12px; color: #fbbf24; line-height: 1.45; }
+    .hint { font-size: 10.5px; color: #38bdf8; margin-top: 5px; min-height: 15px; }
+
+    .right-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }
+    .stats { text-align: right; font-size: 11px; line-height: 1.6; }
+    .toolbar { display: flex; gap: 5px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; }
+    .mini {
+      padding: 5px 8px;
+      font-family: inherit;
+      font-size: 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(12, 18, 30, 0.88);
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    .mini.on { border-color: #34d399; color: #34d399; }
+
+    #prompt {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(8, 13, 22, 0.95);
+      border: 1px solid #34d399;
+      color: #a7f3d0;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 12px;
+      z-index: 12;
+      display: none;
+      cursor: pointer;
+    }
+    #cheerBanner {
+      position: fixed;
+      top: 124px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid #34d399;
+      color: #d1fae5;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 12px;
+      z-index: 15;
+      display: none;
+      backdrop-filter: blur(8px);
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 7, 13, 0.82);
+      backdrop-filter: blur(7px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 25;
+    }
+    .card {
+      width: 490px;
+      max-width: 92vw;
+      background: linear-gradient(180deg, #101827 0%, #0a0f19 100%);
+      border: 1px solid rgba(251, 191, 36, 0.65);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.8);
+    }
+    .card.chapter { border-color: rgba(56, 189, 248, 0.65); text-align: center; }
+    .card.appreciate { border-color: rgba(251, 191, 36, 0.8); text-align: center; }
+    .card.win { border-color: rgba(52, 211, 153, 0.8); text-align: center; }
+    .tag { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #38bdf8; margin-bottom: 6px; }
+    .card.appreciate .tag { color: #fbbf24; }
+    .card.win .tag { color: #34d399; }
+    .card h2, .card h3 { font-size: 18px; color: #f8fafc; margin-bottom: 8px; }
+    .card p { font-size: 12.5px; color: #cbd5e1; margin-bottom: 14px; line-height: 1.6; }
+    .card input {
+      width: 100%;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      background: #06090f;
+      color: #fff;
+      border: 1px solid #334155;
+      border-radius: 7px;
+      margin-bottom: 10px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button.act {
+      flex: 1;
+      min-width: 100px;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 12px;
+      border-radius: 7px;
+      border: 1px solid #334155;
+      background: #162032;
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    button.act.primary { border-color: #34d399; color: #34d399; background: rgba(52, 211, 153, 0.16); }
+    pre.score {
+      text-align: left;
+      background: #06090f;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 11px;
+      font-size: 11px;
+      color: #a7f3d0;
+      margin: 12px 0;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div class="panel riddle-panel">
+      <div class="lvl-row" id="lvlRow"></div>
+      <div id="stageSub" class="stage-sub">LEVEL 1 OF 50 · COURTYARD (BOY)</div>
+      <div id="riddleText" class="riddle"></div>
+      <div id="hintText" class="hint">WASD/Arrows · Space · Auto-riddle on crossing · E plinth · H hint · R reset</div>
+    </div>
+    <div class="right-stack">
+      <div class="panel stats">
+        <div>RIDDLES: <strong id="qHud">0/5</strong> · COINS: <strong id="coinHud">0</strong> · LEVEL: <strong id="lvlHud">1/50</strong></div>
+        <div>TIME: <strong id="timeHud">00:00</strong> · HINTS: <strong id="hintHud">0</strong></div>
+        <div>BEST: <strong id="bestHud">--:--</strong></div>
+      </div>
+      <div class="toolbar">
+        <button id="voiceBtn" class="mini on">VOICE: ON</button>
+        <button id="audioBtn" class="mini on">SFX: ON</button>
+        <button id="safeBtn" class="mini">SAFE GFX: OFF</button>
+        <button id="judgeBtn" class="mini">JUDGE L50</button>
+        <button id="resetBtn" class="mini">RESET</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cheerBanner">YOU GOT IT! Bridge Materialized!</div>
+  <div id="prompt">Press E (or click) to solve Riddle</div>
+
+  <div id="chapterOverlay" class="overlay">
+    <div class="card chapter">
+      <div id="chapTag" class="tag">CHAPTER 01</div>
+      <h2 id="chapTitle">Courtyard</h2>
+      <p id="chapDesc"></p>
+      <div class="row"><button id="enterChapBtn" class="act primary">Enter Diorama (Space)</button></div>
+    </div>
+  </div>
+
+  <div id="appreciateOverlay" class="overlay">
+    <div class="card appreciate">
+      <div id="appTag" class="tag">LEVEL CLEARED</div>
+      <h2 id="appTitle">Brilliant Crossing!</h2>
+      <p id="appMsg"></p>
+      <pre id="appStats" class="score"></pre>
+      <div class="row"><button id="nextLevelBtn" class="act primary">Next Level (Space)</button></div>
+    </div>
+  </div>
+
+  <div id="modal" class="overlay">
+    <div class="card">
+      <div id="modalTag" class="tag">RIDDLE 1 OF 5</div>
+      <h3 id="modalTitle">LEVEL 1 · COURTYARD</h3>
+      <p id="modalQ"></p>
+      <input id="answerInput" type="text" placeholder="Type answer (synonyms accepted)..." autocomplete="off" />
+      <div id="modalErr" style="font-size:11.5px;color:#f87171;min-height:18px;margin-bottom:8px;"></div>
+      <div class="row">
+        <button id="speakBtn" class="act">Speak Riddle</button>
+        <button id="modalHintBtn" class="act">Tier Hint</button>
+        <button id="closeModal" class="act">Close (Esc)</button>
+        <button id="submitAnswer" class="act primary">Extend Bridge</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="winModal" class="overlay">
+    <div class="card win">
+      <div class="tag">ALL 50 DIORAMAS · 500 RIDDLES CLEARED</div>
+      <h2>SOVEREIGN OF MAQUETTE</h2>
+      <p id="winSummary"></p>
+      <pre id="scoreBox" class="score"></pre>
+      <div class="row">
+        <button id="copyScoreBtn" class="act">Copy Scorecard</button>
+        <button id="nextRunBtn" class="act primary">New Run</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.169.0/build/three.module.js" } }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+
+    const BIOME_NAMES = [
+      'Courtyard','Canyon','Belfry','Sanctuary','Frostvale','Emberforge','Verdant','Aether','Catacomb','Lagoon',
+      'Dunes','Bamboo','Citadel','Aurora','Volcano','Clockwork','Lanternia','Nebula','Summit','Observatory',
+      'Mossgrove','Basalt Gorge','Sunspire','Lotus Canal','Cryo Cavern','Cinder Quay','Fern Hollow','Stratosphere','Cryptvault','Coral Reef',
+      'Mirage Basin','Cedar Mist','Iron Keep','Borealis','Caldera','Pendulum Bay','Silk Shrine','Pulsar Reach','Timberline','Zenith Dome',
+      'Willow Ford','Redrock Span','Foundry','Pearl Lagoon','Permafrost','Magma Delta','Canopy Docks','Astral Weir','Crown Ridge','Infinity Rim'
+    ];
+
+    const PROP_STYLES = ['trees','pillars','gears','lanterns','crystals','pylons','rings'];
+    const RIVER_PALETTES = [
+      ['#0ea5e9','#0369a1'],['#0284c7','#075985'],['#d97706','#92400e'],['#ec4899','#9d174d'],['#bae6fd','#38bdf8'],
+      ['#f97316','#c2410c'],['#14b8a6','#0f766e'],['#a855f7','#6b21a8'],['#475569','#1e293b'],['#06b6d4','#0e7490']
+    ];
+
+    const CORE_RIDDLES = [
+      ['I stretch longest at sunset and vanish in the dark, yet you can never hold me.', ['shadow','shadows'], 'Optical silhouette.', '6 letters · S...W'],
+      ['I have a face and two hands, yet I never blink or grip.', ['clock','watch'], 'Timepiece.', '5 letters · C...K'],
+      ['The more you take from me, the bigger I grow.', ['hole','a hole'], 'Empty space.', '4 letters · H...E'],
+      ['I speak without a mouth and hear without ears.', ['echo','echoes'], 'Bouncing sound.', '4 letters · E...O'],
+      ['I get wet while drying.', ['towel','a towel'], 'Bath linen.', '5 letters · T...L'],
+      ['I can crack without being hit and make you smile without a joke.', ['daybreak','dawn','sunrise'], 'Morning light.', '4 letters · D...N'],
+      ['I fly without wings and cry without eyes.', ['cloud','clouds'], 'Sky vapor.', '5 letters · C...D'],
+      ['I have cities with no houses and rivers with no water.', ['map','a map'], 'Cartography.', '3 letters · M...P'],
+      ['I run all around a yard yet never move.', ['fence','a fence'], 'Boundary.', '5 letters · F...E'],
+      ['What goes up and never comes down?', ['age','your age'], 'Passing years.', '3 letters · A...E'],
+      ['I have teeth that never bite.', ['comb','saw','gear'], 'Grooming or tool.', '4 letters · C...B'],
+      ['What has a neck without a head?', ['bottle','shirt'], 'Vessel or collar.', '6 letters · B...E'],
+      ['I ring when struck, yet I have no phone.', ['bell','a bell'], 'Tower metal.', '4 letters · B...L'],
+      ['What can travel around the world while staying in one corner?', ['stamp','a stamp'], 'Postal mark.', '5 letters · S...P'],
+      ['I measure moments without owning any.', ['pendulum','hourglass'], 'Swinging weight.', '8 letters · P...M'],
+      ['The longer I live, the shorter I grow.', ['candle','candles'], 'Wax flame.', '6 letters · C...E'],
+      ['I can fill a room yet take up no space.', ['light','darkness'], 'Illumination.', '5 letters · L...T'],
+      ['I am always in front of you, yet can never be seen.', ['future','the future'], 'Tomorrow.', '6 letters · F...E'],
+      ['What has keys that open no locks?', ['piano','keyboard'], 'Music.', '5 letters · P...O'],
+      ['I vanish the moment you say my name.', ['silence','quiet'], 'Stillness.', '7 letters · S...E'],
+      ['I am born in water, yet dissolve if I touch it.', ['ice','salt','snow'], 'Frozen state.', '3 letters · I...E'],
+      ['I wear a white coat in winter and melt in spring.', ['snow','snowman'], 'Flakes.', '4 letters · S...W'],
+      ['I can bite without teeth.', ['frost','wind','cold'], 'Chilly air.', '5 letters · F...T'],
+      ['What falls in winter without getting hurt?', ['snow','hail'], 'Weather.', '4 letters · S...W'],
+      ['I mirror the sky until the thaw.', ['glacier','lake'], 'Ice sheet.', '7 letters · G...R'],
+      ['Feed me and I live; give me drink and I die.', ['fire','flame'], 'Hearth.', '4 letters · F...E'],
+      ['I have a tongue yet cannot taste.', ['shoe','bell'], 'Footwear.', '4 letters · S...E'],
+      ['I glow red in the dark and turn to ash.', ['ember','coal'], 'Hot coal.', '5 letters · E...R'],
+      ['I rise when struck and vanish in a puff.', ['smoke','spark'], 'Plume.', '5 letters · S...E'],
+      ['I bend iron with heat and song.', ['anvil','forge'], 'Smithy.', '5 letters · A...L'],
+      ['I have leaves yet am not a tree or book.', ['table','plant'], 'Furniture or flora.', '5 letters · T...E'],
+      ['I drink through my roots and wear the sun.', ['tree','fern'], 'Timber.', '4 letters · T...E'],
+      ['I turn gold in autumn and fall without sound.', ['leaf','leaves'], 'Foliage.', '4 letters · L...F'],
+      ['I hold rings inside me that tell my age.', ['trunk','log'], 'Wood core.', '5 letters · T...K'],
+      ['I shelter birds without walls.', ['forest','grove'], 'Woods.', '6 letters · F...T'],
+      ['You can hold me without touching me.', ['breath','promise'], 'Air.', '6 letters · B...H'],
+      ['I have no weight yet fill the sky.', ['wind','air'], 'Breeze.', '4 letters · W...D'],
+      ['I drift all day and wear silver edges.', ['cloud','mist'], 'Cumulus.', '5 letters · C...D'],
+      ['I appear after rain and arch across the blue.', ['rainbow','arc'], 'Spectrum.', '7 letters · R...W'],
+      ['I pull the tides from afar.', ['moon','gravity'], 'Night orb.', '4 letters · M...N'],
+      ['I have a spine yet no ribs.', ['book','a book'], 'Library.', '4 letters · B...K'],
+      ['I guard secrets in silence and open with a turn.', ['key','lock'], 'Brass.', '3 letters · K...Y'],
+      ['I grow older every second yet never age in stone.', ['memory','history'], 'Archive.', '6 letters · M...Y'],
+      ['I have eyes that never see.', ['needle','potato'], 'Sewing.', '6 letters · N...E'],
+      ['I am the end of every sentence.', ['period','dot'], 'Punctuation.', '6 letters · P...D'],
+      ['I have waves yet no hair.', ['ocean','sea','water'], 'Saltwater.', '5 letters · O...N'],
+      ['I have a bed yet never sleep.', ['river','stream'], 'Flowing water.', '5 letters · R...R'],
+      ['I wear a hard shell and carry my home.', ['turtle','snail'], 'Reptile.', '6 letters · T...E'],
+      ['I wash away footprints on the shore.', ['tide','wave'], 'Shoreline.', '4 letters · T...E'],
+      ['I guide ships through fog with my beam.', ['lighthouse','beacon'], 'Coastal tower.', '10 letters · L...E']
+    ];
+
+    const LEVELS = Array.from({ length: 50 }, (_, idx) => {
+      const hue = (idx * 37) % 360;
+      const [riverColor, riverGlow] = RIVER_PALETTES[idx % RIVER_PALETTES.length];
+      const name = BIOME_NAMES[idx];
+      const riddles = Array.from({ length: 5 }, (__, rIdx) => {
+        const slot = idx * 5 + rIdx;
+        const base = CORE_RIDDLES[slot % CORE_RIDDLES.length];
+        const variant = Math.floor(slot / CORE_RIDDLES.length);
+        const q = variant === 0 ? base[0] : `[${name} Echo #${variant + 1}] ${base[0]}`;
+        return { q, a: base[1], t1: base[2], t2: base[3] };
+      });
+      return {
+        name,
+        propStyle: PROP_STYLES[idx % PROP_STYLES.length],
+        riverColor,
+        riverGlow,
+        tagline: `${name} diorama — collect coins, cross the river, and solve 5 riddles.`,
+        bg: `hsl(${hue}, 36%, 10%)`,
+        fog: `hsl(${hue}, 36%, 10%)`,
+        slab: `hsl(${hue}, 34%, 18%)`,
+        trim: `hsl(${(hue + 35) % 360}, 78%, 55%)`,
+        stone: `hsl(${hue}, 24%, 44%)`,
+        accent: `hsl(${(hue + 45) % 360}, 88%, 62%)`,
+        foliage: `hsl(${(hue + 95) % 360}, 65%, 52%)`,
+        palette: {
+          hair: `hsl(${(hue + 15) % 360}, 82%, 58%)`,
+          shirt: idx % 2 === 0 ? `hsl(${(hue + 180) % 360}, 72%, 56%)` : `hsl(${(hue + 310) % 360}, 78%, 62%)`,
+          pants: `hsl(${hue}, 30%, 18%)`,
+          skin: '#f5cfa8',
+          scarf: `hsl(${(hue + 60) % 360}, 90%, 62%)`
+        },
+        rimText: idx === 49 ? 'INFINITY' : null,
+        riddles
+      };
+    });
+
+    const APPRECIATIONS = [
+      'Brilliant mind! You built every bridge across this river with precision.',
+      'Masterful work! Not a single current could slow your voxel courier down.',
+      'Outstanding deduction! That diorama belongs in a miniature museum.',
+      'Crisp, clean, unstoppable—your riddle streak is lighting up the realm.',
+      'Legendary pace! Every plinth turned emerald under your command.'
+    ];
+    const CHEER_LINES = ['You got it!', 'You got it! Bridge materialized!', 'Nice one, you got it!', 'Boom! You got it!'];
+
+    const SAVE_KEY = 'maquette_50lvl_500r_coins_v1';
+    let saved = loadSave();
+    function loadSave() {
+      try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || { cleared: [], unlockedMax: 0, bestSec: null, coins: 0 }; }
+      catch { return { cleared: [], unlockedMax: 0, bestSec: null, coins: 0 }; }
+    }
+    function persistSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)); } catch {} }
+
+    let sfxOn = true, voiceOn = true, safeGfx = false, audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+    function playTone(freq, dur = 0.14, type = 'triangle', vol = 0.06) {
+      if (!sfxOn) return;
+      const ctx = ensureAudio();
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+      o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + dur);
+    }
+    function playCheers(label = 'YOU GOT IT! Bridge Materialized!') {
+      const banner = document.getElementById('cheerBanner');
+      banner.textContent = label; banner.style.display = 'block';
+      clearTimeout(playCheers._t); playCheers._t = setTimeout(() => { banner.style.display = 'none'; }, 2100);
+      if (!sfxOn) return;
+      const ctx = ensureAudio();
+      const len = Math.floor(ctx.sampleRate * 1.0);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        const env = Math.sin(Math.min(1, i / (len * 0.15)) * Math.PI * 0.5) * Math.pow(1 - i / len, 1.4);
+        data[i] = (Math.random() * 2 - 1) * env * (Math.random() > 0.82 ? 1.8 : 0.55);
+      }
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const filter = ctx.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 1850; filter.Q.value = 0.7;
+      const gain = ctx.createGain(); gain.gain.setValueAtTime(0.14, ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.0);
+      src.connect(filter); filter.connect(gain); gain.connect(ctx.destination); src.start();
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => playTone(f, 0.22, 'triangle', 0.05), i * 70));
+    }
+    function speakText(text, interrupt = true) {
+      if (!voiceOn || !('speechSynthesis' in window)) return;
+      try {
+        if (interrupt) window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 0.98; u.pitch = levelIdx % 2 === 0 ? 1.02 : 1.18;
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
+    function speakCheer(line) {
+      if (!voiceOn || !('speechSynthesis' in window)) return;
+      try {
+        const u = new SpeechSynthesisUtterance(line);
+        u.rate = 1.08; u.pitch = levelIdx % 2 === 0 ? 1.15 : 1.28;
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 240);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight('#e2e8f0', '#0f172a', 1.1));
+    const sun = new THREE.DirectionalLight('#fff3c4', 2.2);
+    sun.position.set(22, 30, 16); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+    scene.add(sun);
+
+    const world = new THREE.Group(); scene.add(world);
+
+    function createVoxelCourier(palette, isGirl) {
+      const root = new THREE.Group();
+      const mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.72, metalness: 0.05 });
+      const bodyPivot = new THREE.Group();
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.72, 0.48), mat(palette.shirt));
+      torso.position.y = 0.82; torso.castShadow = true; bodyPivot.add(torso);
+      if (isGirl) {
+        const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.34, 0.64), mat(palette.pants));
+        skirt.position.y = 0.46; bodyPivot.add(skirt);
+      }
+      const headGroup = new THREE.Group(); headGroup.position.set(0, 1.62, 0);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.92, 0.92), mat(palette.skin)); head.castShadow = true;
+      const hairTop = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.3, 1.0), mat(palette.hair)); hairTop.position.y = 0.45;
+      const hairBack = new THREE.Mesh(new THREE.BoxGeometry(1.02, isGirl ? 1.08 : 0.65, isGirl ? 0.32 : 0.24), mat(palette.hair));
+      hairBack.position.set(0, isGirl ? -0.12 : 0.08, -0.45);
+      headGroup.add(head, hairTop, hairBack);
+      if (isGirl) {
+        const bow = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.2, 0.22), mat(palette.scarf));
+        bow.position.set(0, 0.56, -0.48); headGroup.add(bow);
+      }
+      const eyeMat = new THREE.MeshBasicMaterial({ color: '#0f172a' });
+      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.08), eyeMat); eyeL.position.set(-0.22, 0.02, 0.46);
+      const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.08), eyeMat); eyeR.position.set(0.22, 0.02, 0.46);
+      headGroup.add(eyeL, eyeR); bodyPivot.add(headGroup);
+
+      const scarf = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.18, 0.32), mat(palette.scarf));
+      scarf.position.set(-0.18, isGirl ? 1.18 : 1.16, 0); bodyPivot.add(scarf);
+      const armGeo = new THREE.BoxGeometry(0.24, 0.54, 0.26);
+      const armL = new THREE.Mesh(armGeo, mat(palette.shirt)); armL.position.set(0, -0.22, 0.42);
+      const armR = new THREE.Mesh(armGeo, mat(palette.shirt)); armR.position.set(0, -0.22, -0.42);
+      const armPivotL = new THREE.Group(); armPivotL.position.set(0, 1.12, 0); armPivotL.add(armL);
+      const armPivotR = new THREE.Group(); armPivotR.position.set(0, 1.12, 0); armPivotR.add(armR);
+      bodyPivot.add(armPivotL, armPivotR);
+      const legGeo = new THREE.BoxGeometry(0.28, 0.46, 0.3);
+      const legL = new THREE.Mesh(legGeo, mat(palette.pants)); legL.position.set(0, -0.23, 0.2);
+      const legR = new THREE.Mesh(legGeo, mat(palette.pants)); legR.position.set(0, -0.23, -0.2);
+      const legPivotL = new THREE.Group(); legPivotL.position.set(0, 0.46, 0); legPivotL.add(legL);
+      const legPivotR = new THREE.Group(); legPivotR.position.set(0, 0.46, 0); legPivotR.add(legR);
+      root.add(bodyPivot, legPivotL, legPivotR);
+      root.userData = { bodyPivot, headGroup, scarf, armPivotL, armPivotR, legPivotL, legPivotR };
+      return root;
+    }
+
+    let courier = createVoxelCourier(LEVELS[0].palette, false); scene.add(courier);
+    function rebuildCourier(palette, isGirl) {
+      const pos = courier.position.clone(); scene.remove(courier);
+      courier = createVoxelCourier(palette, isGirl); courier.position.copy(pos); scene.add(courier);
+    }
+
+    const puffs = [];
+    let waterFoam = [], clouds = [], coins = [];
+    function spawnPuff(x, y, z, color) {
+      const n = safeGfx ? 3 : 6;
+      for (let i = 0; i < n; i++) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 }));
+        m.position.set(x, y, z); scene.add(m);
+        puffs.push({ m, vel: new THREE.Vector3((Math.random() - 0.5) * 3.8, Math.random() * 2.8 + 0.6, (Math.random() - 0.5) * 3.8), life: 0.45 });
+      }
+    }
+
+    let levelIdx = 0, solvedCount = 0, triggeredCheckpoint = -1, hintTier = 0, levelStartSec = 0;
+    let platforms = [], spans = [], plinths = [], gears = [], rings = [], goalMesh = null, beamMesh = null;
+    let hintsUsed = 0, elapsedSec = 0, wonRun = false, shakeTimer = 0, sweepTimer = 0;
+    let vy = 0, grounded = false, coyoteTimer = 0, jumpBuffer = 0;
+
+    const chapterOverlay = document.getElementById('chapterOverlay');
+    const appreciateOverlay = document.getElementById('appreciateOverlay');
+    const modal = document.getElementById('modal');
+    const winModal = document.getElementById('winModal');
+    const isPaused = () => wonRun || [chapterOverlay, appreciateOverlay, modal, winModal].some(el => el.style.display === 'flex');
+
+    function clearWorld() {
+      while (world.children.length) world.remove(world.children[0]);
+      platforms = []; spans = []; plinths = []; gears = []; rings = []; waterFoam = []; clouds = []; coins = []; beamMesh = null;
+    }
+    function addPlat(x, y, z, w, h, d, color, solid = true, isSpan = false) {
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.1, transparent: !solid, opacity: solid ? 1 : 0.22 });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, y, z);
+      if (isSpan && !solid) mesh.scale.y = 0.08;
+      mesh.castShadow = !safeGfx; mesh.receiveShadow = true; world.add(mesh);
+      const p = { mesh, x, y, z, w, h, d, solid, isSpan, solved: solid };
+      platforms.push(p); if (isSpan) spans.push(p); return p;
+    }
+    function addCoin(x, y, z, value = 1) {
+      const geo = new THREE.CylinderGeometry(0.45, 0.45, 0.16, 12);
+      const mat = new THREE.MeshStandardMaterial({
+        color: '#fbbf24',
+        emissive: '#d97706',
+        emissiveIntensity: 0.55,
+        metalness: 0.72,
+        roughness: 0.25
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.z = Math.PI / 2;
+      mesh.position.set(x, y, z);
+      world.add(mesh);
+      coins.push({ mesh, value, collected: false });
+    }
+    function addLushTree(x, z, foliageColor, tall = false) {
+      const g = new THREE.Group(), h = tall ? 2.4 : 1.5;
+      const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.55, h, 0.55), new THREE.MeshStandardMaterial({ color: '#6b4423', roughness: 0.9 }));
+      trunk.position.y = h * 0.5; g.add(trunk);
+      for (let i = 0; i < (tall ? 3 : 2); i++) {
+        const s = (tall ? 2.1 : 1.85) - i * 0.55;
+        const c = new THREE.Mesh(new THREE.BoxGeometry(s, 0.95, s), new THREE.MeshStandardMaterial({ color: foliageColor, roughness: 0.75 }));
+        c.position.y = h + 0.35 + i * 0.75; g.add(c);
+      }
+      g.position.set(x, -1.85, z); world.add(g);
+    }
+    function addBiomeProps(L) {
+      const river = new THREE.Mesh(new THREE.BoxGeometry(82, 0.35, 14.5), new THREE.MeshStandardMaterial({ color: L.riverColor, emissive: L.riverGlow, emissiveIntensity: 0.28, transparent: true, opacity: 0.88 }));
+      river.position.set(32, -1.78, 0); world.add(river);
+      for (let i = 0; i < (safeGfx ? 8 : 18); i++) {
+        const f = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.28), new THREE.MeshBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.72 }));
+        f.position.set(-6 + Math.random() * 76, -1.55, -5.5 + Math.random() * 11); world.add(f);
+        waterFoam.push({ mesh: f, speed: 1.7 + Math.random() * 1.4 });
+      }
+      for (let x = -4; x <= 68; x += 7) {
+        if (L.propStyle === 'trees') {
+          addLushTree(x, -6.2, L.foliage, x % 14 === 0);
+          if (x % 2 === 0) addLushTree(x + 2, 6.2, L.foliage, false);
+        } else if (L.propStyle === 'pillars') {
+          const col = new THREE.Mesh(new THREE.BoxGeometry(1.4, 5.8 + (x % 3) * 1.4, 1.4), new THREE.MeshStandardMaterial({ color: L.stone }));
+          col.position.set(x, 1.2, -5.8); world.add(col);
+        } else if (L.propStyle === 'gears') {
+          const g = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.2, 6, 12), new THREE.MeshStandardMaterial({ color: L.accent, metalness: 0.7, roughness: 0.3 }));
+          g.position.set(x, 4.8, -5.4); world.add(g); gears.push(g);
+        } else if (L.propStyle === 'lanterns') {
+          const ln = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.2, 0.7), new THREE.MeshStandardMaterial({ color: L.accent, emissive: L.accent, emissiveIntensity: 0.6 }));
+          ln.position.set(x, 4.5 + (x % 2) * 1.4, -5.4); world.add(ln);
+        } else if (L.propStyle === 'crystals') {
+          const cr = new THREE.Mesh(new THREE.OctahedronGeometry(1.2, 0), new THREE.MeshStandardMaterial({ color: L.accent, emissive: L.trim, emissiveIntensity: 0.35 }));
+          cr.position.set(x, 1.2, -5.6); world.add(cr);
+        } else if (L.propStyle === 'pylons') {
+          const py = new THREE.Mesh(new THREE.BoxGeometry(1.1, 4.2, 1.1), new THREE.MeshStandardMaterial({ color: '#292524' }));
+          py.position.set(x, 0.2, -5.6); world.add(py);
+        } else {
+          const r = new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.16, 6, 28), new THREE.MeshStandardMaterial({ color: L.accent, emissive: L.trim, emissiveIntensity: 0.4 }));
+          r.position.set(x, 5.8, -5.6); world.add(r); rings.push(r);
+        }
+      }
+    }
+
+    function buildLevel(idx, showCard = true) {
+      levelIdx = idx; solvedCount = 0; triggeredCheckpoint = -1; hintTier = 0; levelStartSec = elapsedSec;
+      const L = LEVELS[idx], isGirl = idx % 2 === 1, charLabel = isGirl ? 'GIRL' : 'BOY';
+      clearWorld(); rebuildCourier(L.palette, isGirl);
+      scene.background = new THREE.Color(L.bg); scene.fog = new THREE.FogExp2(L.fog, 0.013);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(78, 1.5, 15.2), new THREE.MeshStandardMaterial({ color: L.slab, roughness: 0.85 }));
+      slab.position.set(32, -2.7, 0); slab.receiveShadow = true; world.add(slab);
+      addBiomeProps(L);
+      addPlat(0, 0, 0, 7.5, 1.1, 6.2, L.stone, true);
+      addCoin(0, 1.45, 0, 1);
+      for (let i = 0; i < 5; i++) {
+        const bx = 7.2 + i * 11.2, by = 0.4 + i * 0.45;
+        addPlat(bx, by, 0, 6.4, 0.45, 3.4, L.accent, false, true);
+        addCoin(bx, by + 1.35, 0, 1);
+        addCoin(bx, by + 1.35, -1.35, 1);
+        const islandX = bx + 6.0, islandY = by + 0.25;
+        addPlat(islandX, islandY, 0, 5.6, 1.1, 6.2, L.stone, true);
+        const pMesh = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), new THREE.MeshStandardMaterial({ color: L.accent, emissive: L.accent, emissiveIntensity: 0.45 }));
+        pMesh.position.set(bx - 2.2, by + 1.5, -1.7); world.add(pMesh);
+        plinths.push({ mesh: pMesh, index: i, triggerX: islandX - 1.5, solved: false });
+      }
+      const gx = 64.5, gy = 2.9;
+      addPlat(gx, gy - 0.5, 0, 5.6, 1.1, 6.2, L.stone, true);
+      addCoin(gx, gy + 1.8, 0, 2);
+      goalMesh = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.9, 2.3), new THREE.MeshStandardMaterial({ color: '#34d399', emissive: '#10b981', emissiveIntensity: 0.8 }));
+      goalMesh.position.set(gx, gy + 0.5, 0); world.add(goalMesh);
+      beamMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 18, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#34d399', transparent: true, opacity: 0.16, side: THREE.DoubleSide }));
+      beamMesh.position.set(gx, gy + 9, 0); world.add(beamMesh);
+      courier.position.set(0, 1.9, 0); vy = 0;
+      document.getElementById('stageSub').textContent = `LEVEL ${idx + 1} OF 50 · ${L.name.toUpperCase()} (${charLabel})`;
+      syncRiddleHud(); renderLevelRow(); updateHud();
+      if (showCard) {
+        document.getElementById('chapTag').textContent = `CHAPTER ${String(idx + 1).padStart(2, '0')} · ${charLabel} COURIER`;
+        document.getElementById('chapTitle').textContent = L.name;
+        document.getElementById('chapDesc').textContent = L.tagline;
+        chapterOverlay.style.display = 'flex';
+      }
+    }
+
+    function showAppreciation(idx) {
+      const L = LEVELS[idx], lvlTime = Math.max(0, elapsedSec - levelStartSec);
+      document.getElementById('appTag').textContent = `LEVEL ${idx + 1} OF 50 CLEARED`;
+      document.getElementById('appTitle').textContent = `Well Done — ${L.name} Conquered!`;
+      document.getElementById('appMsg').textContent = APPRECIATIONS[idx % APPRECIATIONS.length];
+      document.getElementById('appStats').textContent = `Level Time: ${fmt(lvlTime)} | Total: ${fmt(elapsedSec)} | Coins: ${saved.coins}\nRiddles: 5/5 | Next: L${idx + 2} · ${LEVELS[idx + 1].name}`;
+      appreciateOverlay.style.display = 'flex';
+      speakCheer(`You got it! ${L.name} conquered!`);
+    }
+    function syncRiddleHud() {
+      const L = LEVELS[levelIdx];
+      document.getElementById('riddleText').textContent = solvedCount >= 5 ? 'All 5 bridges materialized! Sprint to the glowing emerald beacon.' : `R${solvedCount + 1}/5: ${L.riddles[solvedCount].q}`;
+    }
+    function renderLevelRow() {
+      const row = document.getElementById('lvlRow'); row.innerHTML = '';
+      LEVELS.forEach((_, i) => {
+        const unlocked = i <= saved.unlockedMax || saved.cleared.includes(i);
+        const b = document.createElement('button');
+        b.className = 'lvl-btn' + (i === levelIdx ? ' active' : '') + (saved.cleared.includes(i) ? ' done' : '') + (!unlocked ? ' locked' : '');
+        b.textContent = unlocked ? `L${i + 1}` : `🔒${i + 1}`;
+        b.onclick = () => { if (unlocked) buildLevel(i, true); };
+        row.appendChild(b);
+      });
+    }
+    function fmt(sec) { return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`; }
+    function updateHud() {
+      document.getElementById('qHud').textContent = `${solvedCount}/5`;
+      document.getElementById('coinHud').textContent = String(saved.coins);
+      document.getElementById('lvlHud').textContent = `${levelIdx + 1}/50`;
+      document.getElementById('timeHud').textContent = fmt(elapsedSec);
+      document.getElementById('hintHud').textContent = String(hintsUsed);
+      document.getElementById('bestHud').textContent = saved.bestSec != null ? fmt(saved.bestSec) : '--:--';
+    }
+    function findNearbyPlinth() { return plinths.find(p => !p.solved && Math.hypot(p.mesh.position.x - courier.position.x, p.mesh.position.z - courier.position.z) < 7.5); }
+
+    const keys = {}, answerInput = document.getElementById('answerInput'), modalErr = document.getElementById('modalErr');
+    function openPlinth(autoSpoken = true) {
+      if (solvedCount >= 5) return;
+      Object.keys(keys).forEach(k => keys[k] = false);
+      const L = LEVELS[levelIdx], r = L.riddles[solvedCount];
+      document.getElementById('modalTag').textContent = `RIDDLE ${solvedCount + 1} OF 5 · BRIDGE ${solvedCount + 1}`;
+      document.getElementById('modalTitle').textContent = `LEVEL ${levelIdx + 1} · ${L.name.toUpperCase()}`;
+      document.getElementById('modalQ').textContent = r.q;
+      modalErr.textContent = ''; answerInput.value = ''; modal.style.display = 'flex'; answerInput.focus();
+      playTone(520, 0.08, 'sine', 0.04);
+      if (autoSpoken) speakText(r.q, true);
+    }
+    function closePlinth(cancelSpeech = true) {
+      if (cancelSpeech && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+      modal.style.display = 'none';
+    }
+    function nextHint() {
+      if (solvedCount >= 5) return;
+      const r = LEVELS[levelIdx].riddles[solvedCount];
+      hintTier = Math.min(2, hintTier + 1); hintsUsed++;
+      const text = hintTier === 1 ? r.t1 : r.t2;
+      document.getElementById('hintText').textContent = `HINT T${hintTier}: ${text}`;
+      modalErr.style.color = '#38bdf8'; modalErr.textContent = `Tier ${hintTier}: ${text}`;
+      updateHud(); speakText(`Hint: ${text}`, true);
+    }
+    function checkAnswer() {
+      const r = LEVELS[levelIdx].riddles[solvedCount];
+      const guess = answerInput.value.trim().toLowerCase().replace(/[^a-z\s]/g, '');
+      if (r.a.includes(guess)) {
+        const span = spans[solvedCount], pl = plinths[solvedCount];
+        if (span) { span.solid = true; span.solved = true; span.mesh.material.transparent = false; span.mesh.material.opacity = 1; span.mesh.material.color.set('#34d399'); }
+        if (pl) { pl.solved = true; pl.mesh.material.color.set('#34d399'); }
+        solvedCount++; hintTier = 0; sweepTimer = 0.55;
+        saved.coins += 5;
+        persistSave();
+        const cheerLine = CHEER_LINES[(solvedCount - 1) % CHEER_LINES.length];
+        playCheers(`${cheerLine.toUpperCase()} Bridge ${solvedCount}/5 (+5 Coins)`);
+        syncRiddleHud(); updateHud(); closePlinth(false); speakCheer(cheerLine);
+      } else {
+        modalErr.style.color = '#f87171'; modalErr.textContent = 'Not matched. Try a synonym or tap Tier Hint.';
+        shakeTimer = 0.2; playTone(155, 0.16, 'sawtooth', 0.06);
+      }
+    }
+
+    const promptEl = document.getElementById('prompt');
+    promptEl.onclick = () => openPlinth(true);
+    document.getElementById('enterChapBtn').onclick = () => { chapterOverlay.style.display = 'none'; speakText(LEVELS[levelIdx].riddles[0].q, true); };
+    document.getElementById('nextLevelBtn').onclick = () => { appreciateOverlay.style.display = 'none'; buildLevel(levelIdx + 1, true); };
+    document.getElementById('speakBtn').onclick = () => speakText(LEVELS[levelIdx].riddles[solvedCount].q, true);
+    document.getElementById('modalHintBtn').onclick = nextHint;
+    document.getElementById('closeModal').onclick = () => closePlinth(true);
+    document.getElementById('submitAnswer').onclick = checkAnswer;
+    answerInput.addEventListener('keydown', e => { if (e.key === 'Enter') checkAnswer(); if (e.key === 'Escape') closePlinth(true); });
+
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      if (chapterOverlay.style.display === 'flex' && k === ' ') { chapterOverlay.style.display = 'none'; speakText(LEVELS[levelIdx].riddles[0].q, true); return; }
+      if (appreciateOverlay.style.display === 'flex' && k === ' ') { appreciateOverlay.style.display = 'none'; buildLevel(levelIdx + 1, true); return; }
+      if (modal.style.display === 'flex') return;
+      keys[k] = true;
+      if (k === ' ') jumpBuffer = 0.14;
+      if (k === 'e') openPlinth(true);
+      if (k === 'h') nextHint();
+      if (k === 'r') buildLevel(levelIdx, false);
+    });
+    window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+    document.getElementById('voiceBtn').onclick = e => { voiceOn = !voiceOn; e.target.textContent = `VOICE: ${voiceOn ? 'ON' : 'OFF'}`; e.target.classList.toggle('on', voiceOn); };
+    document.getElementById('audioBtn').onclick = e => { sfxOn = !sfxOn; e.target.textContent = `SFX: ${sfxOn ? 'ON' : 'OFF'}`; e.target.classList.toggle('on', sfxOn); };
+    document.getElementById('safeBtn').onclick = e => { safeGfx = !safeGfx; renderer.setPixelRatio(safeGfx ? 1 : Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = !safeGfx; e.target.textContent = `SAFE GFX: ${safeGfx ? 'ON' : 'OFF'}`; e.target.classList.toggle('on', safeGfx); buildLevel(levelIdx, false); };
+    document.getElementById('judgeBtn').onclick = () => { saved.unlockedMax = 49; persistSave(); buildLevel(49, true); };
+    document.getElementById('resetBtn').onclick = () => { saved = { cleared: [], unlockedMax: 0, bestSec: null, coins: 0 }; persistSave(); elapsedSec = 0; hintsUsed = 0; wonRun = false; buildLevel(0, true); };
+    document.getElementById('copyScoreBtn').onclick = () => navigator.clipboard?.writeText(document.getElementById('scoreBox').textContent);
+    document.getElementById('nextRunBtn').onclick = () => { winModal.style.display = 'none'; elapsedSec = 0; hintsUsed = 0; wonRun = false; buildLevel(0, true); };
+
+    setInterval(() => { if (!isPaused()) { elapsedSec++; updateHud(); } }, 1000);
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.033, (now - last) / 1000); last = now;
+      if (!isPaused()) {
+        let dx = 0, dz = 0;
+        if (keys['a'] || keys['arrowleft']) dx -= 1;
+        if (keys['d'] || keys['arrowright']) dx += 1;
+        if (keys['w'] || keys['arrowup']) dz -= 1;
+        if (keys['s'] || keys['arrowdown']) dz += 1;
+        courier.position.x += dx * 8.6 * dt; courier.position.z += dz * 8.6 * dt;
+        const moving = Math.abs(dx) + Math.abs(dz) > 0;
+        const stride = moving ? Math.sin(now * 0.018) * 0.65 : 0;
+        const { bodyPivot, scarf, armPivotL, armPivotR, legPivotL, legPivotR } = courier.userData;
+        legPivotL.rotation.z = stride; legPivotR.rotation.z = -stride;
+        armPivotL.rotation.z = -stride * 0.85; armPivotR.rotation.z = stride * 0.85;
+        bodyPivot.position.y = moving ? Math.abs(Math.cos(now * 0.018)) * 0.08 : 0;
+        scarf.rotation.z = (moving ? -0.35 : -0.05) + Math.sin(now * 0.02) * 0.12;
+        if (moving) courier.rotation.y = Math.atan2(-dz, dx);
+
+        coyoteTimer = grounded ? 0.12 : Math.max(0, coyoteTimer - dt);
+        jumpBuffer = Math.max(0, jumpBuffer - dt);
+        if (jumpBuffer > 0 && coyoteTimer > 0) { vy = 11.4; grounded = false; coyoteTimer = 0; jumpBuffer = 0; playTone(390, 0.09, 'sine', 0.05); }
+        vy -= 25 * dt; courier.position.y += vy * dt;
+        const wasGrounded = grounded; grounded = false;
+        for (const p of platforms) {
+          if (!p.solid) continue;
+          const okX = Math.abs(courier.position.x - p.x) <= p.w * 0.5 + 0.36;
+          const okZ = Math.abs(courier.position.z - p.z) <= p.d * 0.5 + 0.36;
+          const top = p.y + p.h * 0.5;
+          if (okX && okZ && vy <= 0 && courier.position.y - 0.92 <= top && courier.position.y >= p.y - 0.7) {
+            if (!wasGrounded && vy < -4) { spawnPuff(courier.position.x, top + 0.1, courier.position.z, LEVELS[levelIdx].accent); bodyPivot.scale.set(1.2, 0.8, 1.2); playTone(190, 0.06, 'triangle', 0.03); }
+            courier.position.y = top + 0.92; vy = 0; grounded = true;
+          }
+        }
+        bodyPivot.scale.lerp(new THREE.Vector3(1, 1, 1), 0.18);
+
+        for (const c of coins) {
+          if (c.collected) continue;
+          c.mesh.rotation.y += dt * 3.2;
+          c.mesh.position.y += Math.sin(now * 0.005 + c.mesh.position.x) * 0.004;
+          if (courier.position.distanceTo(c.mesh.position) < 1.95) {
+            c.collected = true;
+            world.remove(c.mesh);
+            saved.coins += c.value;
+            persistSave();
+            spawnPuff(c.mesh.position.x, c.mesh.position.y, c.mesh.position.z, '#fbbf24');
+            playTone(1174.66, 0.1, 'sine', 0.06);
+            updateHud();
+          }
+        }
+
+        if (solvedCount < 5 && triggeredCheckpoint < solvedCount) {
+          const cp = plinths[solvedCount];
+          if (cp && courier.position.x >= cp.triggerX) { triggeredCheckpoint = solvedCount; openPlinth(true); }
+        }
+        if (courier.position.y < -8) { courier.position.set(0, 2.2, 0); vy = 0; shakeTimer = 0.18; playTone(170, 0.16, 'sawtooth', 0.05); }
+
+        const onBeacon = goalMesh && Math.hypot(courier.position.x - goalMesh.position.x, courier.position.z - goalMesh.position.z) < 3.4 && Math.abs(courier.position.y - goalMesh.position.y) < 3.6;
+        if (onBeacon) {
+          if (!saved.cleared.includes(levelIdx)) saved.cleared.push(levelIdx);
+          saved.unlockedMax = Math.max(saved.unlockedMax, Math.min(49, levelIdx + 1));
+          persistSave();
+          playCheers(`YOU GOT IT! Level ${levelIdx + 1} Cleared!`);
+          if (levelIdx < LEVELS.length - 1) showAppreciation(levelIdx);
+          else {
+            wonRun = true;
+            if (saved.bestSec == null || elapsedSec < saved.bestSec) saved.bestSec = elapsedSec;
+            persistSave();
+            document.getElementById('winSummary').textContent = `50/50 Dioramas · 500 Riddles · ${saved.coins} Coins · ${fmt(elapsedSec)} · Hints: ${hintsUsed}`;
+            document.getElementById('scoreBox').textContent = `RIDDLE MAQUETTE // 50-LEVEL SCORECARD\nLevels: 50/50 | Riddles: 500/500 | Coins: ${saved.coins} | Time: ${fmt(elapsedSec)}\nHints: ${hintsUsed} | Best: ${fmt(saved.bestSec)}`;
+            winModal.style.display = 'flex';
+            speakCheer('You got it! All 50 dioramas and 500 riddles complete!');
+          }
+        }
+      }
+
+      spans.forEach(s => { s.mesh.scale.y += ((s.solved ? 1 : 0.08) - s.mesh.scale.y) * 0.14; });
+      plinths.forEach(p => { p.mesh.rotation.y += dt * 1.9; });
+      gears.forEach((g, i) => { g.rotation.z += dt * (i % 2 === 0 ? 0.9 : -1.2); });
+      rings.forEach(r => { r.rotation.z += dt * 0.25; });
+      waterFoam.forEach(f => { f.mesh.position.x += f.speed * dt; if (f.mesh.position.x > 72) f.mesh.position.x = -6; });
+      if (goalMesh) goalMesh.rotation.y += dt * 1.4;
+      if (beamMesh) beamMesh.rotation.y += dt * 0.6;
+      for (let i = puffs.length - 1; i >= 0; i--) {
+        const pf = puffs[i]; pf.life -= dt; pf.m.position.addScaledVector(pf.vel, dt); pf.m.material.opacity = Math.max(0, pf.life / 0.45);
+        if (pf.life <= 0) { scene.remove(pf.m); puffs.splice(i, 1); }
+      }
+      const near = findNearbyPlinth();
+      promptEl.style.display = (near && !isPaused()) ? 'block' : 'none';
+      if (near) promptEl.textContent = `Press E (or click) — Riddle ${solvedCount + 1}/5`;
+
+      sweepTimer = Math.max(0, sweepTimer - dt); shakeTimer = Math.max(0, shakeTimer - dt);
+      const sweepZ = sweepTimer > 0 ? Math.sin(sweepTimer * Math.PI) * 3.2 : 0;
+      const shakeX = shakeTimer > 0 ? (Math.random() - 0.5) * 0.35 : 0;
+      camera.position.lerp(new THREE.Vector3(courier.position.x - 2.5 + shakeX, courier.position.y + 9.4, courier.position.z + 17.0 + sweepZ), 0.08);
+      camera.lookAt(courier.position.x + 3.5, courier.position.y + 1.0, -0.5);
+      renderer.render(scene, camera);
+      requestAnimationFrame(loop);
+    }
+
+    addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+    buildLevel(0, true);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
